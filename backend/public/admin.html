@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TheBet — Admin</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+.admin-wrap{max-width:1400px;margin:0 auto;padding:24px}
+.admin-grid{display:grid;grid-template-columns:260px 1fr;gap:20px;margin-top:20px}
+.admin-side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;height:fit-content;position:sticky;top:76px}
+.admin-side .item{padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.admin-side .item:hover{background:var(--card)}
+.admin-side .item.on{background:linear-gradient(90deg,rgba(0,229,255,.15),transparent);color:var(--accent)}
+.admin-side .item .b{background:var(--red);color:#fff;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:800}
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.table th{background:var(--bg2);text-align:left;padding:12px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.table td{padding:12px 14px;font-size:13px;border-top:1px solid var(--line)}
+.table tr:hover td{background:rgba(0,229,255,.03)}
+.badge{display:inline-block;padding:3px 9px;border-radius:5px;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+.badge.open{background:rgba(0,229,255,.15);color:var(--accent)}
+.badge.closed{background:var(--line);color:var(--muted)}
+.badge.pending{background:rgba(255,201,60,.15);color:var(--gold)}
+.badge.finished,.badge.sent{background:rgba(0,210,106,.15);color:var(--green)}
+.badge.rejected,.badge.failed{background:rgba(255,61,92,.15);color:var(--red)}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
+.chip.on{background:var(--card);color:var(--accent);border-color:var(--accent)}
+.row-btns{display:flex;gap:6px;flex-wrap:wrap}
+.row-btns .btn{padding:6px 12px;font-size:12px}
+.op-input{background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;color:var(--text);width:100%}
+.dialog{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:300;padding:20px}
+.dialog.open{display:flex}
+.dialog .box{background:linear-gradient(145deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;max-width:420px;width:100%;padding:24px}
+.dialog h3{font-size:17px;font-weight:900;margin-bottom:12px}
+.chat-list{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="logo" onclick="location.href='/'"><div class="logo-ic">⬢</div><div class="logo-tx">TheBet · Admin</div></div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center" id="admin-auth"></div>
+  </div>
+</header>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<div class="admin-wrap">
+  <div class="stats-grid" id="stats-row"></div>
+  <div class="admin-grid">
+    <aside class="admin-side">
+      <div class="item on" data-t="users" onclick="showTab('users')">Юзери</div>
+      <div class="item" data-t="deposits" onclick="showTab('deposits')">Депозити</div>
+      <div class="item" data-t="withdraws" onclick="showTab('withdraws')">Виводи <span class="b" id="wd-badge" style="display:none">0</span></div>
+      <div class="item" data-t="tickets" onclick="showTab('tickets')">Тикети <span class="b" id="tk-badge" style="display:none">0</span></div>
+      <div class="item" data-t="card-dep" onclick="showTab('card-dep')">+ Зарахувати карту</div>
+    </aside>
+    <section id="admin-main"></section>
+  </div>
+</div>
+
+<div class="dialog" id="dialog"><div class="box" id="dialog-box"></div></div>
+
+<script>
+const api = async (path, opts = {}) => {
+  const r = await fetch('/api' + path, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const txt = await r.text();
+  let j; try { j = txt ? JSON.parse(txt) : {}; } catch { j = { raw: txt }; }
+  if (!r.ok) { const e = new Error(j.error || 'err'); e.status = r.status; e.body = j; throw e; }
+  return j;
+};
+const fmt = c => Math.round((c || 0) / 100).toLocaleString('uk-UA').replace(/,/g, ' ') + ' ₴';
+const dt = s => new Date(s).toLocaleString('uk-UA', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function toast(kind, ic, txt) {
+  const w = document.getElementById('toasts');
+  const d = document.createElement('div');
+  d.className = 'toast ' + kind;
+  d.innerHTML = `<div class="ic">${ic}</div><div>${txt}</div>`;
+  w.appendChild(d);
+  setTimeout(() => { d.style.opacity = '0'; d.style.transition = '.3s'; setTimeout(() => d.remove(), 300); }, 3500);
+}
+
+function openDialog(html) {
+  document.getElementById('dialog-box').innerHTML = html;
+  document.getElementById('dialog').classList.add('open');
+}
+function closeDialog() { document.getElementById('dialog').classList.remove('open'); }
+document.getElementById('dialog').addEventListener('click', e => { if (e.target.id === 'dialog') closeDialog(); });
+
+async function checkAuth() {
+  try {
+    const me = await api('/auth/me');
+    if (me.role !== 'admin' && me.role !== 'operator') throw new Error('not_admin');
+    document.getElementById('admin-auth').innerHTML = `
+      <div style="font-size:13px;color:var(--muted)">${me.username} · ${me.role}</div>
+      <button class="btn btn-ghost" onclick="doLogout()">Вийти</button>
+      <a href="/" class="btn btn-primary">На сайт</a>`;
+    return me;
+  } catch (e) {
+    document.body.innerHTML = `<div style="padding:60px;text-align:center"><h2>Доступ заборонений</h2><p style="color:var(--muted);margin:16px 0">Увійдіть як admin або operator.</p><a href="/" class="btn btn-primary">На головну</a></div>`;
+    throw e;
+  }
+}
+async function doLogout() { await api('/auth/logout', { method: 'POST' }); location.href = '/'; }
+
+async function loadStats() {
+  try {
+    const s = await api('/admin/stats');
+    document.getElementById('stats-row').innerHTML = `
+      <div class="st-card"><div class="l">Юзерів</div><div class="v">${s.users}</div></div>
+      <div class="st-card"><div class="l">Ставок</div><div class="v">${s.bets}</div></div>
+      <div class="st-card ok"><div class="l">Депозити</div><div class="v">${fmt(s.depositsSum)}</div></div>
+      <div class="st-card gold"><div class="l">Виводи</div><div class="v">${fmt(s.withdrawsSum)}</div></div>
+      <div class="st-card"><div class="l">Відкриті тикети</div><div class="v">${s.openTickets}</div></div>`;
+    if (s.openTickets) { const b = document.getElementById('tk-badge'); b.textContent = s.openTickets; b.style.display = 'inline-block'; }
+  } catch { }
+}
+
+function showTab(t) {
+  document.querySelectorAll('.admin-side .item').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  if (t === 'users') return renderUsers();
+  if (t === 'deposits') return renderDeposits();
+  if (t === 'withdraws') return renderWithdraws();
+  if (t === 'tickets') return renderTickets();
+  if (t === 'card-dep') return renderCardDep();
+}
+
+// ===== USERS =====
+async function renderUsers(q = '') {
+  const { users } = await api('/admin/users' + (q ? '?q=' + encodeURIComponent(q) : ''));
+  document.getElementById('admin-main').innerHTML = `
+    <div class="chip-row"><input class="op-input" placeholder="Пошук за username/email..." oninput="renderUsers(this.value)" style="max-width:280px" value="${q}"></div>
+    <table class="table"><thead><tr><th>ID</th><th>Юзер</th><th>Email</th><th>Баланс</th><th>Роль</th><th>Створено</th><th></th></tr></thead><tbody>
+    ${users.map(u => `<tr>
+      <td>${u.id}</td><td><b>${u.username}</b></td><td>${u.email}</td>
+      <td style="color:var(--accent);font-weight:800">${fmt(u.balance)}</td>
+      <td><span class="badge ${u.role === 'admin' ? 'finished' : 'open'}">${u.role}</span></td>
+      <td>${dt(u.createdAt)}</td>
+      <td class="row-btns">
+        <button class="btn btn-ghost" onclick="adjustBalance(${u.id}, '${u.username}')">± Баланс</button>
+        <button class="btn btn-ghost" onclick="setRole(${u.id}, '${u.role}')">Роль</button>
+      </td>
+    </tr>`).join('')}
+    </tbody></table>`;
+}
+function adjustBalance(id, username) {
+  openDialog(`
+    <h3>Коригувати баланс · ${username}</h3>
+    <input class="op-input" id="adj-amt" type="number" placeholder="Сума (± ₴)" style="margin-bottom:10px">
+    <input class="op-input" id="adj-reason" placeholder="Причина (видно в логах)" style="margin-bottom:14px">
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeDialog()">Скасувати</button><button class="btn btn-primary" onclick="doAdjust(${id})">Застосувати</button></div>`);
+}
+async function doAdjust(id) {
+  const amt = parseFloat(document.getElementById('adj-amt').value);
+  const reason = document.getElementById('adj-reason').value.trim();
+  if (!amt || !reason) { toast('err', '⚠', 'Заповніть обидва поля'); return; }
+  try {
+    await api(`/admin/users/${id}/adjust`, { method: 'POST', body: { amount: amt, reason } });
+    closeDialog(); toast('ok', '✓', 'Баланс оновлено'); renderUsers();
+  } catch (e) { toast('err', '⚠', e.message); }
+}
+function setRole(id, cur) {
+  openDialog(`
+    <h3>Роль юзера #${id}</h3>
+    <select class="op-input" id="role-sel" style="margin-bottom:14px">
+      <option value="user" ${cur==='user'?'selected':''}>user</option>
+      <option value="operator" ${cur==='operator'?'selected':''}>operator</option>
+      <option value="admin" ${cur==='admin'?'selected':''}>admin</option>
+    </select>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeDialog()">Скасувати</button><button class="btn btn-primary" onclick="doRole(${id})">Зберегти</button></div>`);
+}
+async function doRole(id) {
+  const role = document.getElementById('role-sel').value;
+  try {
+    await api(`/admin/users/${id}/role`, { method: 'POST', body: { role } });
+    closeDialog(); toast('ok', '✓', 'Роль оновлена'); renderUsers();
+  } catch (e) { toast('err', '⚠', e.body?.error || 'Помилка'); }
+}
+
+// ===== DEPOSITS =====
+async function renderDeposits(status = 'all') {
+  const { deposits } = await api('/admin/deposits?status=' + status);
+  document.getElementById('admin-main').innerHTML = `
+    <div class="chip-row">
+      ${['all','pending','confirming','finished','failed'].map(s =>
+        `<div class="chip ${status===s?'on':''}" onclick="renderDeposits('${s}')">${s}</div>`).join('')}
+    </div>
+    <table class="table"><thead><tr><th>ID</th><th>Юзер</th><th>Метод</th><th>Сума</th><th>Крипто</th><th>Статус</th><th>Створено</th><th></th></tr></thead><tbody>
+    ${deposits.map(d => `<tr>
+      <td>${d.id}</td>
+      <td><b>${d.user.username}</b><div style="font-size:11px;color:var(--muted)">${d.user.email}</div></td>
+      <td>${d.method}</td>
+      <td style="color:var(--accent);font-weight:800">${fmt(d.uahAmount)}</td>
+      <td>${d.cryptoKind || '—'}${d.cryptoAmount ? `<div style="font-size:11px;color:var(--muted)">${d.cryptoAmount}</div>` : ''}</td>
+      <td><span class="badge ${d.status}">${d.status}</span></td>
+      <td>${dt(d.createdAt)}</td>
+      <td class="row-btns">
+        ${d.status !== 'finished' ? `<button class="btn btn-primary" onclick="confirmDeposit(${d.id})">Зарахувати</button>` : ''}
+      </td>
+    </tr>`).join('') || '<tr><td colspan=8 style="text-align:center;padding:30px;color:var(--muted)">Немає</td></tr>'}
+    </tbody></table>`;
+}
+async function confirmDeposit(id) {
+  if (!confirm('Зарахувати цей депозит вручну?')) return;
+  try { await api(`/admin/deposits/${id}/confirm`, { method: 'POST' }); toast('ok', '✓', 'Зараховано'); renderDeposits(); } catch (e) { toast('err', '⚠', e.body?.error || 'Помилка'); }
+}
+
+// ===== CARD DEPOSIT (manual) =====
+function renderCardDep() {
+  document.getElementById('admin-main').innerHTML = `
+    <div style="max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px">
+      <h3 style="font-size:18px;margin-bottom:14px">+ Ручне зарахування карткового депозиту</h3>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px">Коли юзер скинув гроші на картку оператора — додайте тут. Баланс нараховується одразу.</p>
+      <label style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;font-weight:700">ID юзера</label>
+      <input class="op-input" id="cd-user" type="number" placeholder="userId" style="margin-bottom:10px">
+      <label style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;font-weight:700">Сума, ₴</label>
+      <input class="op-input" id="cd-amt" type="number" placeholder="1000" style="margin-bottom:10px">
+      <label style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;font-weight:700">Примітка</label>
+      <input class="op-input" id="cd-note" placeholder="monobank jar, 4441 1144 2222 3333..." style="margin-bottom:14px">
+      <button class="btn btn-primary" onclick="doCardDep()" style="width:100%;padding:12px">Зарахувати</button>
+    </div>`;
+}
+async function doCardDep() {
+  const userId = parseInt(document.getElementById('cd-user').value, 10);
+  const amount = parseFloat(document.getElementById('cd-amt').value);
+  const note = document.getElementById('cd-note').value.trim();
+  if (!userId || !amount || !note) { toast('err', '⚠', 'Всі поля'); return; }
+  try {
+    await api('/admin/deposits/card', { method: 'POST', body: { userId, amount, note } });
+    toast('ok', '✓', 'Зараховано');
+    document.getElementById('cd-user').value = '';
+    document.getElementById('cd-amt').value = '';
+    document.getElementById('cd-note').value = '';
+  } catch (e) { toast('err', '⚠', e.body?.error || 'Помилка'); }
+}
+
+// ===== WITHDRAWS =====
+async function renderWithdraws(status = 'pending') {
+  const { withdraws } = await api('/admin/withdraws?status=' + status);
+  document.getElementById('admin-main').innerHTML = `
+    <div class="chip-row">
+      ${['pending','processing','sent','rejected','all'].map(s =>
+        `<div class="chip ${status===s?'on':''}" onclick="renderWithdraws('${s}')">${s}</div>`).join('')}
+    </div>
+    <table class="table"><thead><tr><th>ID</th><th>Юзер</th><th>Сума</th><th>Крипто</th><th>Адреса</th><th>Статус</th><th>Створено</th><th></th></tr></thead><tbody>
+    ${withdraws.map(w => `<tr>
+      <td>${w.id}</td>
+      <td><b>${w.user.username}</b></td>
+      <td style="color:var(--accent);font-weight:800">${fmt(w.uahAmount)}</td>
+      <td>${w.cryptoAmount} ${w.cryptoKind}</td>
+      <td style="font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${w.address}">${w.address}</td>
+      <td><span class="badge ${w.status}">${w.status}</span></td>
+      <td>${dt(w.createdAt)}</td>
+      <td class="row-btns">
+        ${w.status === 'pending' ? `<button class="btn btn-primary" onclick="markSent(${w.id})">Виплатив</button><button class="btn btn-ghost" onclick="rejectWd(${w.id})">Відхилити</button>` : ''}
+      </td>
+    </tr>`).join('') || '<tr><td colspan=8 style="text-align:center;padding:30px;color:var(--muted)">Немає</td></tr>'}
+    </tbody></table>`;
+}
+function markSent(id) {
+  openDialog(`
+    <h3>Підтвердити виплату</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Введіть TXID транзакції.</p>
+    <input class="op-input" id="txid-in" placeholder="TXID" style="margin-bottom:14px">
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeDialog()">Скасувати</button><button class="btn btn-primary" onclick="doMarkSent(${id})">Підтвердити</button></div>`);
+}
+async function doMarkSent(id) {
+  const txid = document.getElementById('txid-in').value.trim();
+  if (!txid) { toast('err', '⚠', 'TXID обов\\'язковий'); return; }
+  try {
+    await api(`/admin/withdraws/${id}/sent`, { method: 'POST', body: { txid } });
+    closeDialog(); toast('ok', '✓', 'Відмічено як виплачено'); renderWithdraws();
+  } catch (e) { toast('err', '⚠', e.body?.error || 'Помилка'); }
+}
+function rejectWd(id) {
+  openDialog(`
+    <h3>Відхилити вивід</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Гроші повернуться юзеру.</p>
+    <input class="op-input" id="rej-reason" placeholder="Причина" style="margin-bottom:14px">
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeDialog()">Скасувати</button><button class="btn btn-magenta" onclick="doRejectWd(${id})">Відхилити</button></div>`);
+}
+async function doRejectWd(id) {
+  const reason = document.getElementById('rej-reason').value.trim();
+  try {
+    await api(`/admin/withdraws/${id}/reject`, { method: 'POST', body: { reason } });
+    closeDialog(); toast('ok', '✓', 'Відхилено, гроші повернуто'); renderWithdraws();
+  } catch (e) { toast('err', '⚠', e.body?.error || 'Помилка'); }
+}
+
+// ===== TICKETS =====
+async function renderTickets(status = 'open') {
+  const { tickets } = await api('/admin/tickets?status=' + status);
+  document.getElementById('admin-main').innerHTML = `
+    <div class="chip-row">
+      ${['open','closed','all'].map(s => `<div class="chip ${status===s?'on':''}" onclick="renderTickets('${s}')">${s}</div>`).join('')}
+    </div>
+    <table class="table"><thead><tr><th>№</th><th>Юзер</th><th>Останнє</th><th>Статус</th><th>Створено</th><th></th></tr></thead><tbody>
+    ${tickets.map(t => `<tr>
+      <td><b>#${t.id}</b></td>
+      <td>${t.user.username}<div style="font-size:11px;color:var(--muted)">${t.user.email}</div></td>
+      <td style="max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)">${(t.messages[0]?.text || '').replace(/<[^>]+>/g,'').slice(0, 120)}</td>
+      <td><span class="badge ${t.status}">${t.status}</span></td>
+      <td>${dt(t.createdAt)}</td>
+      <td><button class="btn btn-primary" onclick="openTicketChat(${t.id})">Відкрити</button></td>
+    </tr>`).join('') || '<tr><td colspan=6 style="text-align:center;padding:30px;color:var(--muted)">Немає</td></tr>'}
+    </tbody></table>`;
+}
+async function openTicketChat(id) {
+  const { ticket } = await api(`/admin/tickets/${id}`);
+  document.getElementById('admin-main').innerHTML = `
+    <button class="btn btn-ghost" onclick="renderTickets()" style="margin-bottom:14px">← До списку</button>
+    <div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px">
+      <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Юзер</div>
+      <div style="font-size:16px;font-weight:800">${ticket.user.username}</div>
+      <div style="font-size:13px;color:var(--muted)">${ticket.user.email} · баланс ${fmt(ticket.user.balance)}</div>
+    </div>
+    <div class="chat-list" id="op-chat">
+      ${ticket.messages.map(m => `
+        <div class="msg ${m.author === 'user' ? 'user' : m.author === 'operator' ? 'op' : 'bot'}" style="max-width:85%">
+          <div style="font-size:10px;opacity:.7;margin-bottom:3px">${m.author}${m.operatorId ? ' · op#' + m.operatorId : ''}</div>
+          ${m.text}
+          <div class="t">${dt(m.createdAt)}</div>
+        </div>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px"><input class="op-input" id="op-reply" placeholder="Відповідь..." onkeydown="if(event.key==='Enter')opReply(${id})"><button class="btn btn-primary" onclick="opReply(${id})">Надіслати</button>${ticket.status === 'open' ? `<button class="btn btn-ghost" onclick="closeTicket(${id})">Закрити</button>` : ''}</div>`;
+  const body = document.getElementById('op-chat'); body.scrollTop = body.scrollHeight;
+}
+async function opReply(id) {
+  const text = document.getElementById('op-reply').value.trim(); if (!text) return;
+  try { await api(`/admin/tickets/${id}/reply`, { method: 'POST', body: { text } }); openTicketChat(id); }
+  catch (e) { toast('err', '⚠', 'Помилка'); }
+}
+async function closeTicket(id) {
+  if (!confirm('Закрити тикет?')) return;
+  await api(`/admin/tickets/${id}/close`, { method: 'POST' });
+  toast('ok', '✓', 'Закрито'); renderTickets();
+}
+
+// ===== INIT =====
+(async () => {
+  await checkAuth();
+  await loadStats();
+  renderUsers();
+})();
+</script>
+</body>
+</html>

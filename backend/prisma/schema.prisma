@@ -1,0 +1,125 @@
+// Prisma schema — SQLite locally, Postgres in production (same schema works for both)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int       @id @default(autoincrement())
+  email          String    @unique
+  username       String    @unique
+  passwordHash   String
+  balance        Int       @default(0) // в копійках (UAH * 100)
+  bonusEligible  Boolean   @default(true)
+  role           String    @default("user") // user | operator | admin
+  createdAt      DateTime  @default(now())
+
+  deposits   Deposit[]
+  withdraws  Withdraw[]
+  bets       Bet[]
+  casinoBets CasinoBet[]
+  tickets    Ticket[]
+}
+
+model Deposit {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id])
+  method         String    // "crypto" | "card"
+  cryptoKind     String?   // "usdt_trc20" | "btc" | ...
+  uahAmount      Int       // копійки
+  cryptoAmount   String?   // decimal as string
+  npPaymentId    String?   @unique // nowpayments payment_id
+  npOrderId      String?   @unique // our order_id sent to nowpayments
+  txid           String?
+  status         String    @default("pending") // pending | confirming | finished | failed
+  createdAt      DateTime  @default(now())
+  confirmedAt    DateTime?
+  operatorId     Int?      // хто вручну зарахував (для карти)
+  note           String?
+}
+
+model Withdraw {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id])
+  cryptoKind     String
+  uahAmount      Int       // копійки, вже списано з балансу
+  cryptoAmount   String
+  address        String
+  status         String    @default("pending") // pending | processing | sent | rejected
+  createdAt      DateTime  @default(now())
+  processedAt    DateTime?
+  operatorId     Int?
+  txid           String?
+  note           String?
+}
+
+model Bet {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  user              User      @relation(fields: [userId], references: [id])
+  type              String    // "single" | "express"
+  stake             Int       // копійки
+  totalCoef         Float
+  potentialPayout   Int       // копійки
+  status            String    @default("wait") // wait | win | lose | refund
+  createdAt         DateTime  @default(now())
+  settledAt         DateTime?
+  picks             BetPick[]
+}
+
+model BetPick {
+  id         Int    @id @default(autoincrement())
+  betId      Int
+  bet        Bet    @relation(fields: [betId], references: [id], onDelete: Cascade)
+  matchId    String
+  league     String
+  homeTeam   String
+  awayTeam   String
+  market     String  @default("h2h")  // h2h | totals | spreads
+  selection  String  // h2h: home|draw|away ; totals: over|under ; spreads: home|away
+  point      Float?  // для totals/spreads (напр. 2.5 або 1.5)
+  label      String
+  coef       Float
+  result     String? // win | lose | void
+}
+
+model CasinoBet {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  game       String   // "slot" | "crash" | "mines"
+  stake      Int      // копійки
+  payout     Int      // копійки
+  serverSeed String   // provably-fair
+  clientSeed String
+  nonce      Int
+  resultJson String   // JSON з деталями раунду
+  createdAt  DateTime @default(now())
+}
+
+model Ticket {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id])
+  status    String    @default("open") // open | closed
+  subject   String?
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+  messages  Message[]
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    String   // "user" | "operator" | "bot"
+  operatorId Int?
+  text      String
+  createdAt DateTime @default(now())
+}

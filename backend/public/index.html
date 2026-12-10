@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TheBet — Крипто казино та ставки</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/logo.png">
+<meta property="og:title" content="TheBet — Крипто казино та ставки">
+<meta property="og:description" content="Live-коефіцієнти, provably-fair казино, крипто-виплати 7 валютами.">
+<meta property="og:image" content="/logo.png">
+<meta name="theme-color" content="#050b1f">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="logo" onclick="go('home')"><img src="/logo.png" alt="TheBet" class="logo-img"><div class="logo-tx">TheBet</div></div>
+    <nav class="nav" id="nav">
+      <a data-r="home" onclick="go('home')">Головна</a>
+      <a data-r="sports" onclick="go('sports')">Спорт</a>
+      <a data-r="live" class="live-tab" onclick="go('live')">LIVE</a>
+      <a data-r="mybets" onclick="go('mybets')">Мої ставки</a>
+      <a data-r="casino" onclick="go('casino')">Казино</a>
+      <a data-r="bonus" onclick="go('bonus')">Бонуси</a>
+      <a data-r="support" onclick="go('support')">Підтримка</a>
+    </nav>
+    <div class="search"><input placeholder="Пошук..." id="search-input" oninput="onSearch(this.value)"></div>
+    <div class="auth" id="auth-area"></div>
+  </div>
+</header>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<main class="layout" id="layout">
+  <aside class="sports-side" id="sports-side">
+    <div class="ss-head"><div class="t">Спорт</div><div class="live-count" id="total-live">0 в ефірі</div></div>
+    <div id="sports-list"></div>
+  </aside>
+
+  <section class="main-feed">
+    <div class="page" id="p-home">
+      <div class="hero">
+        <h1>Крипто-ставки<br><span>з реальним live-фідом.</span></h1>
+        <p>Коефіцієнти і рахунки оновлюються з публічних спортивних API. Депозит у 7 криптовалютах. Карта — через підтримку на сайті.</p>
+        <div class="hero-cta">
+          <button class="btn btn-magenta" onclick="heroCTA()">⚡ Почати грати</button>
+          <button class="btn btn-ghost" onclick="go('live')">Live-матчі</button>
+          <button class="btn btn-ghost" onclick="go('casino')">Казино</button>
+        </div>
+      </div>
+      <div class="sec-head"><div><h2>Зараз в ефірі</h2></div><div class="refresh pulse" id="refresh-home">оновлено щойно</div></div>
+      <div class="matches" id="home-matches"></div>
+      <div class="sec-head" style="margin-top:28px"><h2>Популярні ігри</h2><button class="btn btn-ghost" onclick="go('casino')">Усі ігри →</button></div>
+      <div class="games" id="home-games"></div>
+    </div>
+
+    <div class="page" id="p-sports">
+      <div class="sec-head">
+        <h2 id="sports-title">Спорт</h2>
+        <div class="filters">
+          <div class="filt on" data-f="all" onclick="setSportsFilter('all')">Всі</div>
+          <div class="filt" data-f="live" onclick="setSportsFilter('live')">LIVE</div>
+          <div class="filt" data-f="pre" onclick="setSportsFilter('pre')">Прематч</div>
+        </div>
+        <div class="refresh pulse" id="refresh-sports">оновлено щойно</div>
+      </div>
+      <div class="matches" id="sports-matches"></div>
+    </div>
+
+    <div class="page" id="p-live">
+      <div class="sec-head"><h2>LIVE-матчі</h2><div class="refresh pulse" id="refresh-live">оновлено щойно</div></div>
+      <div class="matches" id="live-matches"></div>
+    </div>
+
+    <div class="page" id="p-mybets">
+      <div class="sec-head"><h2>Мої ставки</h2></div>
+      <div class="mb-stats">
+        <div class="st-card"><div class="l">В грі</div><div class="v" id="st-inplay">0 ₴</div></div>
+        <div class="st-card"><div class="l">Всього ставок</div><div class="v" id="st-total">0</div></div>
+        <div class="st-card ok"><div class="l">Виграно</div><div class="v" id="st-won">0</div></div>
+        <div class="st-card gold"><div class="l">Чистий виграш</div><div class="v" id="st-profit">0</div></div>
+      </div>
+      <div class="sec-head" style="margin-top:4px"><h2 style="font-size:16px">Історія</h2>
+        <div class="filters">
+          <div class="filt on" data-mbf="all" onclick="setBetsFilter('all')">Всі</div>
+          <div class="filt" data-mbf="wait" onclick="setBetsFilter('wait')">В грі</div>
+          <div class="filt" data-mbf="win" onclick="setBetsFilter('win')">Виграш</div>
+          <div class="filt" data-mbf="lose" onclick="setBetsFilter('lose')">Програш</div>
+        </div>
+      </div>
+      <div class="bet-hist" id="bet-hist"></div>
+    </div>
+
+    <div class="page" id="p-casino">
+      <div class="sec-head"><h2>Казино</h2><div style="color:var(--muted);font-size:13px">Три робочі гри · решта незабаром</div></div>
+      <div class="games" id="casino-games"></div>
+    </div>
+
+    <div class="page" id="p-bonus">
+      <div class="sec-head"><h2>Бонуси та промо</h2></div>
+      <div class="promos">
+        <div class="promo p1"><div><h3>+100% на перший депозит</h3><p>Подвоюємо перше поповнення до 10 000 ₴. Відіграш ×30.</p></div><button class="btn btn-primary" onclick="openDep()">Поповнити</button></div>
+        <div class="promo p2"><div><h3>Кешбек 10%</h3><p>Повертаємо 10% від чистого програшу щопонеділка.</p></div><button class="btn btn-magenta" onclick="openSupportChat()">Деталі</button></div>
+        <div class="promo p3"><div><h3>Експрес +5%</h3><p>За кожну подію в експресі додаємо +5% до виграшу.</p></div><button class="btn btn-ghost" onclick="go('sports')">До ставок</button></div>
+      </div>
+    </div>
+
+    <div class="page" id="p-support">
+      <div class="tk-head">
+        <div class="sec-head" style="margin:0"><h2>Підтримка</h2></div>
+        <button class="btn btn-primary" onclick="newTicket()">+ Нове звернення</button>
+      </div>
+      <div class="tk-list" id="tk-list"></div>
+    </div>
+  </section>
+
+  <aside class="betslip-side" id="betslip-side">
+    <div class="betslip">
+      <div class="bs-head"><div class="t">Купон</div><div class="n" id="bs-count">0 подій</div></div>
+      <div class="bs-tabs">
+        <div class="bs-tab on" data-bs="single" onclick="setBsMode('single')">Одинар</div>
+        <div class="bs-tab" data-bs="express" onclick="setBsMode('express')">Експрес</div>
+      </div>
+      <div class="bs-body" id="bs-body"></div>
+      <div class="bs-foot" id="bs-foot" style="display:none">
+        <div class="stake-row">
+          <input class="stake-input" type="number" placeholder="Сума, ₴" id="bs-stake" oninput="updateBsCalc()">
+          <button class="stake-max" onclick="bsMax()">Макс</button>
+        </div>
+        <div class="bs-row"><span class="l">Коеф.</span><span class="v" id="bs-coef">—</span></div>
+        <div class="bs-row big"><span class="l">Потенційна виплата</span><span class="v" id="bs-payout">0 ₴</span></div>
+        <button class="bet-btn" id="bs-btn" onclick="placeBets()">Зробити ставку</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <div class="foot-col"><div class="logo" style="margin-bottom:10px"><img src="/logo.png" alt="TheBet" class="logo-img"><div class="logo-tx">TheBet</div></div><p style="color:var(--muted);font-size:13px;line-height:1.5;max-width:300px">Live-коефіцієнти з публічних спортивних API. Казино з provably-fair RNG. Крипто-виплати до 60 хв.</p></div>
+    <div class="foot-col"><h4>Платформа</h4><a onclick="go('sports')">Спорт</a><a onclick="go('live')">Live</a><a onclick="go('casino')">Казино</a><a onclick="go('bonus')">Промо</a></div>
+    <div class="foot-col"><h4>Допомога</h4><a onclick="openSupportChat()">Чат підтримки</a><a onclick="openDep()">Депозит</a><a onclick="openWd()">Виплата</a></div>
+    <div class="foot-col"><h4>Контакти</h4><a>support@thebet.bet</a><a>Правила</a><a>18+ Грайте відповідально</a></div>
+  </div>
+  <div class="disclaimer">
+    <div><span class="age">18+</span> Азартні ігри можуть викликати залежність. Грайте відповідально.</div>
+    <div>© 2026 TheBet</div>
+  </div>
+</footer>
+
+<!-- Modals -->
+<div class="mb" id="m-login"><div class="md"><div class="md-head"><h3>Увійти</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="err" id="login-err"></div>
+  <input class="input" type="text" id="login-user" placeholder="Логін або email">
+  <input class="input" type="password" id="login-pwd" placeholder="Пароль">
+  <button class="btn btn-primary form-btn" onclick="doLogin()">Увійти</button>
+  <div class="form-sub">Немає акаунту? <a onclick="openModal('register')">Створити</a></div>
+</div></div></div>
+
+<div class="mb" id="m-register"><div class="md"><div class="md-head"><h3>Створити акаунт</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="err" id="reg-err"></div>
+  <input class="input" type="email" id="reg-email" placeholder="Email">
+  <input class="input" type="text" id="reg-user" placeholder="Логін">
+  <input class="input" type="password" id="reg-pwd" placeholder="Пароль (мін 6)">
+  <div class="info">🎁 Бонус <b>+100% до 10 000 ₴</b> на перший депозит (відіграш ×30).</div>
+  <button class="btn btn-primary form-btn" onclick="doRegister()">Зареєструватись</button>
+  <div class="form-sub">Реєструючись, ви підтверджуєте, що вам 18+ і погоджуєтесь з правилами.</div>
+</div></div></div>
+
+<div class="mb" id="m-deposit"><div class="md"><div class="md-head"><h3>Поповнити рахунок</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="tabs">
+    <div class="tab on" data-tab="crypto" onclick="switchDep('crypto')">⚡ Крипто</div>
+    <div class="tab" data-tab="card" onclick="switchDep('card')">💳 Карта</div>
+  </div>
+  <div class="pane on" data-pane="crypto">
+    <div class="crypto-grid" id="crypto-grid"></div>
+    <div class="input-row" style="margin-bottom:12px">
+      <input class="input" type="number" id="dep-amount" placeholder="Сума, ₴" oninput="updateDepPreview()" style="margin:0">
+      <div class="info" style="margin:0;display:flex;align-items:center" id="dep-preview">Мін. 500 ₴</div>
+    </div>
+    <button class="btn btn-primary form-btn" onclick="createDeposit()">Створити депозит</button>
+    <div id="dep-result" style="margin-top:16px"></div>
+  </div>
+  <div class="pane" data-pane="card">
+    <div class="card-pane">
+      <div class="ic">💳</div>
+      <h4>Оплата карткою</h4>
+      <p>Депозит карткою — <b>тільки через підтримку на сайті</b>. Оператор видасть реквізити і підтвердить зарахування протягом 5 хвилин.</p>
+      <button class="cta-btn" onclick="closeModal();openSupportChat('card-deposit')">💬 Відкрити чат підтримки</button>
+    </div>
+  </div>
+</div></div></div>
+
+<div class="mb" id="m-withdraw"><div class="md"><div class="md-head"><h3>Вивести кошти</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="addr-block"><div class="lbl">Доступно до виводу</div><div style="font-size:22px;font-weight:900;color:var(--accent)" id="wd-balance">0 ₴</div></div>
+  <div style="font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-bottom:8px;font-weight:700">Куди вивести</div>
+  <div class="crypto-grid" id="wd-crypto-grid"></div>
+  <input class="input" type="text" id="wd-addr" placeholder="Адреса гаманця">
+  <div class="input-row">
+    <input class="input" type="number" id="wd-amount" placeholder="Сума, ₴" oninput="updateWdCalc()" style="margin:0">
+    <button class="btn btn-ghost" onclick="wdMax()">Вся сума</button>
+  </div>
+  <div style="font-size:13px;color:var(--muted);margin:10px 0" id="wd-calc">—</div>
+  <div class="warn">⏱ Вивід обробляється 15-60 хв. Сума списується з балансу одразу; у разі відхилення — повертається.</div>
+  <button class="btn btn-magenta form-btn" onclick="doWithdraw()">Вивести</button>
+  <div id="wd-hist-wrap" style="margin-top:20px;display:none"><div style="font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-bottom:8px;font-weight:700">Мої виводи</div><div id="wd-hist"></div></div>
+</div></div></div>
+
+<div class="mb" id="m-markets"><div class="md wide"><div class="md-head"><h3 id="mk-title">Ринки матчу</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body" id="mk-body"></div></div></div>
+
+<div class="mb" id="m-slot"><div class="md wide"><div class="md-head"><h3>🎰 Neon Reels</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="slot-wrap">
+    <div class="slot-hd"><div><div class="l">Баланс</div><div class="v" id="slot-bal">0 ₴</div></div><div><div class="l">Останній виграш</div><div class="v" id="slot-last" style="color:var(--gold)">0 ₴</div></div></div>
+    <div class="slot-mach">
+      <div class="reels"><div class="reel"><div class="reel-track" id="reel-0"></div></div><div class="reel"><div class="reel-track" id="reel-1"></div></div><div class="reel"><div class="reel-track" id="reel-2"></div></div></div>
+      <div class="win-flash" id="win-flash"></div>
+      <div class="slot-ctrl">
+        <div class="bet-ctrl"><button onclick="slotBet(-1)">−</button><div class="bv" id="slot-bet">100 ₴</div><button onclick="slotBet(1)">+</button></div>
+        <button class="spin-btn" id="slot-spin-btn" onclick="slotSpin()">Spin</button>
+        <div style="font-size:11px;color:var(--muted);text-align:right">provably-fair<br>5 ліній</div>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+<div class="mb" id="m-crash"><div class="md wide"><div class="md-head"><h3>🚀 Rocket Crash</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="crash-top"><div class="ct-card"><div class="l">Баланс</div><div class="v" id="crash-bal">0 ₴</div></div><div class="ct-card"><div class="l">Останній виграш</div><div class="v" id="crash-last" style="color:var(--gold)">0 ₴</div></div></div>
+  <div class="crash-cv"><canvas id="crash-canvas"></canvas><div class="crash-mult" id="crash-mult">1.00×</div></div>
+  <div class="crash-hist" id="crash-hist"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+    <div class="bet-ctrl"><button onclick="crashBet(-1)">−</button><div class="bv" id="crash-bet">100 ₴</div><button onclick="crashBet(1)">+</button></div>
+    <button class="crash-btn bet" id="crash-btn" onclick="crashAction()">Поставити</button>
+  </div>
+</div></div></div>
+
+<div class="mb" id="m-mines"><div class="md wide"><div class="md-head"><h3>💣 Mines</h3><button class="close" onclick="closeModal()">×</button></div><div class="md-body">
+  <div class="mines-top"><div class="ct-card"><div class="l">Баланс</div><div class="v" id="mines-bal">0 ₴</div></div><div class="ct-card"><div class="l">Множник</div><div class="v" id="mines-mult">1.00×</div></div><div class="ct-card"><div class="l">Виграш</div><div class="v" id="mines-win" style="color:var(--gold)">0 ₴</div></div></div>
+  <div class="mines-grid" id="mines-grid"></div>
+  <div class="mines-ctrl">
+    <div class="bet-ctrl"><button onclick="minesBet(-1)">−</button><div class="bv" id="mines-bet">100 ₴</div><button onclick="minesBet(1)">+</button></div>
+    <div class="mines-set"><span class="l">Міни:</span><select id="mines-count"><option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="7">7</option><option value="10">10</option></select></div>
+    <button class="crash-btn bet" id="mines-btn" onclick="minesAction()">Старт</button>
+  </div>
+</div></div></div>
+
+<div class="chat-fab" onclick="openSupportChat()">💬<div class="dot" id="chat-dot"></div></div>
+<div class="chat-panel" id="chat-panel">
+  <div class="chat-head"><div class="av">👩‍💼</div><div class="inf"><div class="n">Підтримка TheBet</div><div class="s">онлайн · відповідь за 1-2 хв</div></div><div class="close" onclick="closeChat()">×</div></div>
+  <div class="chat-body" id="chat-body"></div>
+  <div class="chat-quick">
+    <button class="qbtn" onclick="askSupport('Хочу поповнити карткою')">Депозит карткою</button>
+    <button class="qbtn" onclick="askSupport('Як вивести гроші?')">Вивід</button>
+    <button class="qbtn" onclick="askSupport('Бонус новачку')">Бонус</button>
+    <button class="qbtn" onclick="askSupport('Проблема з грою')">Проблема</button>
+  </div>
+  <div class="chat-input"><input id="chat-field" placeholder="Напишіть повідомлення..." onkeydown="if(event.key==='Enter')sendChat()"><button class="chat-send" onclick="sendChat()">➤</button></div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
