@@ -1,4 +1,4 @@
-﻿// Prisma schema â€” SQLite locally, Postgres in production (same schema works for both)
+// Prisma schema - Postgres for production
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,7 +13,7 @@ model User {
   email          String    @unique
   username       String    @unique
   passwordHash   String
-  balance        Int       @default(0) // Ð² ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ°Ñ… (UAH * 100)
+  balance        Int       @default(0) // ÃÂ² ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ°Ã‘â€¦ (UAH * 100)
   bonusEligible  Boolean   @default(true)
   role           String    @default("user") // user | operator | admin
   createdAt      DateTime  @default(now())
@@ -31,7 +31,7 @@ model Deposit {
   user           User      @relation(fields: [userId], references: [id])
   method         String    // "crypto" | "card"
   cryptoKind     String?   // "usdt_trc20" | "btc" | ...
-  uahAmount      Int       // ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ¸
+  uahAmount      Int       // ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ¸
   cryptoAmount   String?   // decimal as string
   npPaymentId    String?   @unique // nowpayments payment_id
   npOrderId      String?   @unique // our order_id sent to nowpayments
@@ -39,7 +39,7 @@ model Deposit {
   status         String    @default("pending") // pending | confirming | finished | failed
   createdAt      DateTime  @default(now())
   confirmedAt    DateTime?
-  operatorId     Int?      // Ñ…Ñ‚Ð¾ Ð²Ñ€ÑƒÑ‡Ð½Ñƒ Ð·Ð°Ñ€Ð°Ñ…ÑƒÐ²Ð°Ð² (Ð´Ð»Ñ ÐºÐ°Ñ€Ñ‚Ð¸)
+  operatorId     Int?      // Ã‘â€¦Ã‘â€šÃÂ¾ ÃÂ²Ã‘â‚¬Ã‘Æ’Ã‘â€¡ÃÂ½Ã‘Æ’ ÃÂ·ÃÂ°Ã‘â‚¬ÃÂ°Ã‘â€¦Ã‘Æ’ÃÂ²ÃÂ°ÃÂ² (ÃÂ´ÃÂ»Ã‘Â ÃÂºÃÂ°Ã‘â‚¬Ã‘â€šÃÂ¸)
   note           String?
 }
 
@@ -48,7 +48,7 @@ model Withdraw {
   userId         Int
   user           User      @relation(fields: [userId], references: [id])
   cryptoKind     String
-  uahAmount      Int       // ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ¸, Ð²Ð¶Ðµ ÑÐ¿Ð¸ÑÐ°Ð½Ð¾ Ð· Ð±Ð°Ð»Ð°Ð½ÑÑƒ
+  uahAmount      Int       // ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ¸, ÃÂ²ÃÂ¶ÃÂµ Ã‘ÂÃÂ¿ÃÂ¸Ã‘ÂÃÂ°ÃÂ½ÃÂ¾ ÃÂ· ÃÂ±ÃÂ°ÃÂ»ÃÂ°ÃÂ½Ã‘ÂÃ‘Æ’
   cryptoAmount   String
   address        String
   status         String    @default("pending") // pending | processing | sent | rejected
@@ -64,9 +64,9 @@ model Bet {
   userId            Int
   user              User      @relation(fields: [userId], references: [id])
   type              String    // "single" | "express"
-  stake             Int       // ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ¸
+  stake             Int       // ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ¸
   totalCoef         Float
-  potentialPayout   Int       // ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ¸
+  potentialPayout   Int       // ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ¸
   status            String    @default("wait") // wait | win | lose | refund
   createdAt         DateTime  @default(now())
   settledAt         DateTime?
@@ -83,7 +83,7 @@ model BetPick {
   awayTeam   String
   market     String  @default("h2h")  // h2h | totals | spreads
   selection  String  // h2h: home|draw|away ; totals: over|under ; spreads: home|away
-  point      Float?  // Ð´Ð»Ñ totals/spreads (Ð½Ð°Ð¿Ñ€. 2.5 Ð°Ð±Ð¾ 1.5)
+  point      Float?  // ÃÂ´ÃÂ»Ã‘Â totals/spreads (ÃÂ½ÃÂ°ÃÂ¿Ã‘â‚¬. 2.5 ÃÂ°ÃÂ±ÃÂ¾ 1.5)
   label      String
   coef       Float
   result     String? // win | lose | void
@@ -94,12 +94,12 @@ model CasinoBet {
   userId     Int
   user       User     @relation(fields: [userId], references: [id])
   game       String   // "slot" | "crash" | "mines"
-  stake      Int      // ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ¸
-  payout     Int      // ÐºÐ¾Ð¿Ñ–Ð¹ÐºÐ¸
+  stake      Int      // ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ¸
+  payout     Int      // ÃÂºÃÂ¾ÃÂ¿Ã‘â€“ÃÂ¹ÃÂºÃÂ¸
   serverSeed String   // provably-fair
   clientSeed String
   nonce      Int
-  resultJson String   // JSON Ð· Ð´ÐµÑ‚Ð°Ð»ÑÐ¼Ð¸ Ñ€Ð°ÑƒÐ½Ð´Ñƒ
+  resultJson String   // JSON ÃÂ· ÃÂ´ÃÂµÃ‘â€šÃÂ°ÃÂ»Ã‘ÂÃÂ¼ÃÂ¸ Ã‘â‚¬ÃÂ°Ã‘Æ’ÃÂ½ÃÂ´Ã‘Æ’
   createdAt  DateTime @default(now())
 }
 
